@@ -138,19 +138,41 @@ app.get("/", (req, res) => {
 });
 
 app.post("/api/voice/booking", async (req, res) => {
-    const { sessionId = "default", message = "" } = req.body;
-    const session = getSession(sessionId);
+  const { sessionId = "default", message = "", salonPhoneNumber = "", salonId = "", salonName = "" } = req.body;
+  const session = getSession(sessionId);
 
-    const input = normalize(message);
-    const intent = input.includes("book") || input.includes("appointment") || input.includes("schedule")
-        ? "booking"
-        : "general";
+  // If salon info is provided (from incoming call), set it immediately
+  if (!session.salon && (salonPhoneNumber || salonId || salonName)) {
+    session.salon = {
+      id: salonId || null,
+      phone: salonPhoneNumber || null,
+      name: salonName || null
+    };
+  }
 
-    session.history.push({ role: "user", text: message });
+  const input = normalize(message);
+  const intent = input.includes("book") || input.includes("appointment") || input.includes("schedule")
+    ? "booking"
+    : "general";
 
-    if (session.step === "greeting") {
-        if (intent === "booking") {
-            session.step = "select_salon";
+  session.history.push({ role: "user", text: message });
+
+  if (session.step === "greeting") {
+    if (intent === "booking") {
+      // If salon is already known, skip to service selection
+      if (session.salon) {
+        session.step = "select_service";
+        session.history.push({
+          role: "assistant",
+          text: `Great! You're calling ${session.salon.name || "our salon"}. What service would you like today?`
+        });
+        return res.json({
+          reply: `Great! You're calling ${session.salon.name || "our salon"}. What service would you like today?`,
+          step: session.step,
+          session
+        });
+      }
+
             session.history.push({
                 role: "assistant",
                 text: "I can help you book an appointment. Which salon would you like to book with?"
