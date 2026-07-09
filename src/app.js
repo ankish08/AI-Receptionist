@@ -11,10 +11,7 @@ function createSession(sessionId) {
     return {
         id: sessionId,
         step: "greeting",
-        salon: null,
-        service: null,
-        date: null,
-        time: null,
+    greeted: false,
         customer: null,
         history: []
     };
@@ -158,42 +155,62 @@ app.post("/api/voice/booking", async (req, res) => {
   session.history.push({ role: "user", text: message });
 
   if (session.step === "greeting") {
+    // Always greet first
+    if (!session.greeted) {
+      session.greeted = true;
+      const salonGreeting = session.salon 
+        ? `Welcome to ${session.salon.name}!` 
+        : "Hello! Welcome!";
+      session.history.push({
+        role: "assistant",
+        text: `${salonGreeting} How can I help you today?`
+      });
+      return res.json({
+        reply: `${salonGreeting} How can I help you today?`,
+        step: session.step,
+        session
+      });
+    }
+
+    // Now check if they want to book
     if (intent === "booking") {
       // If salon is already known, skip to service selection
       if (session.salon) {
         session.step = "select_service";
         session.history.push({
           role: "assistant",
-          text: `Great! You're calling ${session.salon.name || "our salon"}. What service would you like today?`
+          text: `Great! What service would you like today?`
         });
         return res.json({
-          reply: `Great! You're calling ${session.salon.name || "our salon"}. What service would you like today?`,
+          reply: `Great! What service would you like today?`,
           step: session.step,
           session
         });
       }
 
-            session.history.push({
-                role: "assistant",
-                text: "I can help you book an appointment. Which salon would you like to book with?"
-            });
-            return res.json({
-                reply: "I can help you book an appointment. Which salon would you like to book with?",
-                step: session.step,
-                session
-            });
-        }
-
-        session.history.push({
-            role: "assistant",
-            text: "Hello! I can help with salon appointments. Tell me if you want to book."
-        });
-        return res.json({
-            reply: "Hello! I can help with salon appointments. Tell me if you want to book.",
-            step: session.step,
-            session
-        });
+      session.step = "select_salon";
+      session.history.push({
+        role: "assistant",
+        text: "I can help you book an appointment. Which salon would you like to book with?"
+      });
+      return res.json({
+        reply: "I can help you book an appointment. Which salon would you like to book with?",
+        step: session.step,
+        session
+      });
     }
+
+    // Not asking to book, ask again
+    session.history.push({
+      role: "assistant",
+      text: "Would you like to book an appointment?"
+    });
+    return res.json({
+      reply: "Would you like to book an appointment?",
+      step: session.step,
+      session
+    });
+  }
 
     if (session.step === "select_salon") {
         const salon = extractSalon(input);
